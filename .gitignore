@@ -1,0 +1,5 @@
+.venv/
+.env
+__pycache__/
+.vscode/
+M03_Resources/data/
