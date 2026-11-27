@@ -52,7 +52,7 @@ To show what the design is worth, not just assert it: a common way to build this
 | Per-customer lookup (naive) | Total spent only | Did not finish in 120 s; cancelled (`statement_timeout`) |
 | `monday_top_100` (built) | Total spent, order count and rank for every customer | 138 ms |
 
-The naive version scans the orders once per customer: 40,420 times. The view reads the orders once and groups them. That makes it at least 870 times faster while computing more. This pattern, repeated per month for the monthly figures, is a likely explanation for a report that takes 40 minutes. Raw output: `evidence/naive_report_timeout.txt`.
+The naive version scans the orders once per customer: 40,420 times. The view reads the orders once and groups them. That makes it at least 870 times faster while computing more. This pattern, repeated per month for the monthly figures, is a likely explanation for a report that takes 40 minutes.
 
 ## 3. The low-stock rollup
 
@@ -62,7 +62,7 @@ The naive version scans the orders once per customer: 40,420 times. The view rea
 |---|---|---|---|
 | `low_stock_by_category` | 95 (94 categories + Uncategorised) | 3.75 ms | a couple of seconds |
 
-The plan shows the recursive walk ran four levels deep (`Recursive Union`, `loops=4`) without the depth being written anywhere, and that the `CYCLE` clause dropped the 2 rows where the Promotions loop closes (`Rows Removed by Filter: 2`). The category table is small (94 rows), so the rollup's time depends mostly on the number of products, which a single scan handles. Raw output: `evidence/rollup_plan.txt`.
+The plan shows the recursive walk ran four levels deep (`Recursive Union`, `loops=4`) without the depth being written anywhere, and that the `CYCLE` clause dropped the 2 rows where the Promotions loop closes (`Rows Removed by Filter: 2`). The category table is small (94 rows), so the rollup's time depends mostly on the number of products, which a single scan handles.
 
 ## 4. Tested and not kept
 
@@ -91,8 +91,11 @@ Flash sale: 400 buyers at once for 50 units of one product.
 | 2 | no | 50 sold, 350 refused, 0 errors | 2.17 s |
 | 3 | yes | 50 sold, 350 refused, 0 errors | 2.48 s |
 | 4 | yes, fresh load | 50 sold, 350 refused, 0 errors | 2.73 s |
+| 5 | yes, plus missed-sales recording | 50 sold, 350 refused, 0 errors | 3.17 s |
+| 6 | yes, plus missed-sales recording | 50 sold, 350 refused, 0 errors | 2.95 s |
+| 7 | yes, plus missed-sales recording | 50 sold, 350 refused, 0 errors | 2.76 s |
 
-The brief's flash sale is 400 orders in 10 seconds. Every run handled it in under 3 seconds. Without the trigger the runs took 2.17 and 2.63 s; with it, 2.48 and 2.73 s. The ranges overlap, so any cost of the trigger is within run-to-run variation; more runs would be needed to measure it.
+The brief's flash sale is 400 orders in 10 seconds. Every run handled it in about 3 seconds. Without the trigger the runs took 2.17 and 2.63 s; with it, 2.48 and 2.73 s. The ranges overlap, so any cost of the trigger is within run-to-run variation; more runs would be needed to measure it.
 
 ## What this means
 
@@ -104,7 +107,7 @@ The brief's flash sale is 400 orders in 10 seconds. Every run handled it in unde
 - **Not added: an index.** The report reads nearly every order, and for that a straight read of the table is already the fastest way.
 - **Not changed: the memory setting.** Giving each query more memory didn't make it faster. Every setting left alone is one less thing his team has to maintain.
 
-**Taking orders is fast enough for a flash sale.** 400 buyers competing for 50 units were all served in 2.2 to 2.7 seconds, a quarter of the 10 seconds the brief allows, with exactly 50 sold every time. The audit trail adds one record to each sale; on these single runs its cost was too small to tell apart from normal variation.
+**Taking orders is fast enough for a flash sale.** 400 buyers competing for 50 units were all served in 2.2 to 3.2 seconds, under a third the brief allows, with exactly 50 sold every time. The audit trail adds one record to each sale; on these single runs its cost was too small to tell apart from normal variation.
 
 **What to measure again as Kloud Kart grows.** At 10 to 100 times today's orders (1.6 to 16 million):
 

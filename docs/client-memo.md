@@ -6,7 +6,7 @@
 
 ## In short
 
-Overselling is fixed: in a test of 400 buyers competing for 50 units, exactly 50 were sold, every time, in under 3 seconds. Adwoa's Monday report took about 40 minutes; the new one takes under a second on the same data, and it now includes the 80% of sales that a filter on one status spelling missed. A low-stock view and an audit trail of every stock change are in place.
+Overselling is fixed: in a test of 400 buyers competing for 50 units, exactly 50 were sold, every time, in about 3 seconds. Adwoa's Monday report took about 40 minutes; the new one takes under a second on the same data, and it now includes the 80% of sales that a filter on one status spelling missed. A low-stock view and an audit trail of every stock change are in place.
 
 ## What was done
 
@@ -14,6 +14,7 @@ Overselling is fixed: in a test of 400 buyers competing for 50 units, exactly 50
 2. **The Monday report** gives each customer's total spent and order count, monthly spend over the last 12 months with a running total, and the top 100. Your weekly figures will be five to six times higher than a report that looked for one spelling of completed.
 3. **A low-stock view** shows, for every category, how many products are out of stock and how many are running low, counted up through the whole category tree, including products with no category yet.
 4. **An audit trail** records every change to stock: what changed, when, and from which login. Its records can't be edited or deleted through normal use, so a stock change with no matching sale or restock can now be found.
+5. **Turned-away buyers are now counted.** After a flash sale you'll see how many people wanted a product that had sold out, and how many different customers they were, so you can decide how much to buy next time.
 
 ## What I recommend next
 
@@ -28,7 +29,7 @@ Overselling is fixed: in a test of 400 buyers competing for 50 units, exactly 50
 - **Stock figures.** Overselling is prevented against the stock the system holds. Where that number is wrong, as it is for at least 144 products, the shop can still promise stock that isn't on the shelf.
 - **Order totals.** 2,279 stored totals don't match their order lines. The report uses the stored totals, and I can't tell which figure is right.
 - **Customer rankings.** 1,068 customers share an email with someone else. Some may be one person with two accounts, which would move them in the top 100.
-- **Speed on your server.** Everything was measured on one laptop. The margins are wide (under 3 seconds against your 10 for a flash sale), but your server's figures will differ.
+- **Speed on your server.** Everything was measured on one laptop. The margins are wide (about 3 seconds against your 10 for a flash sale), but your server's figures will differ.
 
 ## What I need from you
 

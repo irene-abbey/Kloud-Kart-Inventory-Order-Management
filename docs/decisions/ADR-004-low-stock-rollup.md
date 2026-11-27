@@ -65,3 +65,4 @@ Reconciliation: 1,410 (top-level) + 2 (the loop, counted once) + 12 (Uncategoris
 - The loop's two rows count the same products, so adding them together double-counts. Their counts are not in any top-level row.
 - The view reads `stock_quantity`, which for 144 products doesn't match the log (check 15).
 - The file runs `ANALYZE` on the setting table, for the reason in the measurement report.
+- A naive build joining categories a fixed number of levels deep would silently stop counting when marketing adds a level, which the brief says they keep doing.

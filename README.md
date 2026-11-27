@@ -11,15 +11,16 @@ AmaliTech DE-03 lab. Kloud Kart oversells during busy periods, its Monday report
 | `sql/integrity_checks.sql` | The data checks: one row per check |
 | `sql/explore_diagnosis.sql` | The queries behind the costs in the diagnosis |
 | `sql/01_schema_changes.sql` | Ids from sequences; no negative stock |
-| `sql/02_place_order.sql` | `place_order`: sells one product without overselling |
+| `sql/02_place_order.sql` | `place_order`: sells one product without overselling, and records each buyer turned away in `missed_sales` |
 | `sql/03_monday_report.sql` | The Monday report views, the status mapping table and the report date |
 | `sql/04_low_stock_rollup.sql` | The low-stock rollup through the category tree |
 | `sql/05_audit_trail.sql` | The stock audit table and its triggers |
-| `sql/tests.sql` | Tests for 01 to 05, each with its expected result |
+| `sql/06_flash_sale_planning.sql` | How long each product's stock will last, and the sales it missed |
+| `sql/tests.sql` | Tests for 01 to 06, each with its expected result |
 | `docs/data-diagnosis.md` | The findings, ranked by cost |
 | `docs/decisions/` | ADR-001 to ADR-005, listed below |
 | `docs/measurement-report.md` | Timings before and after, and the race test runs |
-| `docs/improvement.md` | The implemented improvement |
+| `docs/improvement.md` | The implemented improvement: missed sales and days of stock left |
 | `docs/questions.md` | Questions for Nana, and the assumptions used meanwhile |
 | `docs/client-memo.md` | The one-page memo to Nana |
 
@@ -67,6 +68,7 @@ On later days, `docker start kloudkart`.
     docker exec -w /lab -i kloudkart psql -U postgres -d kloudkart_lab -f sql/03_monday_report.sql
     docker exec -w /lab -i kloudkart psql -U postgres -d kloudkart_lab -f sql/04_low_stock_rollup.sql
     docker exec -w /lab -i kloudkart psql -U postgres -d kloudkart_lab -f sql/05_audit_trail.sql
+    docker exec -w /lab -i kloudkart psql -U postgres -d kloudkart_lab -f sql/06_flash_sale_planning.sql
 
 Each file is safe to run again.
 
@@ -90,6 +92,7 @@ If it fails with password authentication failed, check whether another PostgreSQ
     SELECT * FROM monday_monthly_spend WHERE customer_id = <id> ORDER BY month;
     SELECT * FROM low_stock_by_category ORDER BY out_of_stock_products DESC, low_stock_products DESC;
     SELECT * FROM stock_audit ORDER BY audit_id DESC LIMIT 20;
+    SELECT * FROM flash_sale_planning LIMIT 20;
 
 Change the report date or the low-stock threshold without editing any code:
 
@@ -110,3 +113,4 @@ What Nana's team needs to know after handover:
 | After a bulk load or large change | `ANALYZE` the changed tables, so the planner's estimates stay right (`docs/measurement-report.md`) |
 | After any change to `sql/` | Run `sql/tests.sql`; after a change to `place_order`, also `race_test.py` |
 | `stock_audit` grows large | It is append-only by design. Archiving needs an administrator to disable its triggers on purpose, then re-enable them |
+| After each race-test run | It leaves 383 `missed_sales` rows for its deleted test products. The planning view ignores them; count them with the query in `docs/improvement.md` |

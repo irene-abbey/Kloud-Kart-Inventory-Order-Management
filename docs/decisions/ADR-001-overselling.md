@@ -46,6 +46,7 @@ The same applies to the CHECK constraint in ADR-002: on its own it would stop st
 2. Refuse a customer that doesn't exist: Customer not found.
 3. Take the stock with one `UPDATE ... WHERE stock_quantity >= quantity RETURNING price`.
 4. If no row was updated, refuse: Product not found if the product doesn't exist, otherwise Product is out of stock.
+An out-of-stock refusal is also recorded in `missed_sales` (see `docs/improvement.md`).
 5. Write the order (status `pending`, total = quantity × price), its line at the same price, and a `sale` movement of −quantity in `inventory_log`, all stamped `now()`.
 6. Return success with the new order id.
 

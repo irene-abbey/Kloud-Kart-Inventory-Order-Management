@@ -1,5 +1,5 @@
 -- tests.sql
--- Checks that 01_schema_changes.sql to 05_audit_trail.sql do what they claim.
+-- Checks that 01_schema_changes.sql to 06_flash_sale_planning.sql do what they claim.
 -- Run after M03_Resources/load.sql and the sql/ files in number order.
 -- Each test states its expected result in a comment.
 -- Safe to run again: tests that write are wrapped in BEGIN ... ROLLBACK, so no
@@ -132,6 +132,19 @@ SELECT *
 FROM place_order((SELECT min(customer_id) FROM customers),
                  (SELECT product_id FROM test_product), 999999);
 
+-- C5b. The refusal was recorded as a missed sale: one row, for the test
+-- product, with the quantity asked for, the stock after C1's sale, and the price.
+-- Expected: 1 | 999999 | t | t
+-- (missed_at defaults to now(), the start of this transaction, so it picks out
+-- rows written by this test only)
+SELECT count(*) AS rows_recorded,
+       max(s.quantity_requested) AS quantity_requested,
+       bool_and(s.stock_at_time = t.stock_quantity - 1) AS stock_is_after_c1,
+       bool_and(s.unit_price = t.price) AS price_is_catalogue
+FROM missed_sales AS s
+JOIN test_product AS t ON t.product_id = s.product_id
+WHERE s.missed_at = now();
+
 -- C6. The refused sale left stock alone.
 -- Expected: after is the same as in C4
 SELECT t.stock_quantity AS before, p.stock_quantity AS after
@@ -159,6 +172,13 @@ FROM place_order((SELECT min(customer_id) FROM customers),
 SELECT *
 FROM place_order((SELECT min(customer_id) FROM customers),
                  (SELECT product_id FROM test_product), NULL);
+
+-- C11. Only the out-of-stock refusal was recorded: C7 to C10 are input
+-- errors, not demand.
+-- Expected: 1
+SELECT count(*) AS missed_rows_this_test
+FROM missed_sales
+WHERE missed_at = now();
 
 ROLLBACK;
 
@@ -296,5 +316,76 @@ SELECT a.action, a.change, a.changed_at, o.order_date
 FROM stock_audit AS a
 JOIN orders AS o ON o.order_id = currval('orders_order_id_seq')
 WHERE a.transaction_id = txid_current();
+
+ROLLBACK;
+
+
+-- ============================================================
+-- Part G: 06_flash_sale_planning.sql (stock cover and missed sales)
+-- ============================================================
+
+-- G1. One row per product.
+-- Expected: 4023 | 4023 | 4023
+SELECT (SELECT count(*) FROM products) AS products,
+       count(*) AS rows_in_view,
+       count(DISTINCT product_id) AS distinct_products
+FROM flash_sale_planning;
+
+-- G2. Days left, checked by hand for product 5001. Stock 90; 28 units on
+-- orders that aren't cancelled from 2 August to 31 August 2026 (the 30 days
+-- before the report date of 1 September); 28 / 30 = 0.93 a day;
+-- 90 / (28 / 30) = 96.4 days.
+-- Expected: 90 | 28 | 0.93 | 96.4 | (null)
+SELECT stock_quantity, units_ordered_30d, daily_rate, days_left, note
+FROM flash_sale_planning
+WHERE product_id = 5001;
+
+-- G3. A product with no orders in the window: days left is null, with a
+-- label, and it sorts after every product that has a figure.
+BEGIN;
+
+-- products has no id sequence (the race test supplies its own ids), so this
+-- test takes the next free one
+CREATE TEMP TABLE new_product AS
+SELECT max(product_id) + 1 AS product_id FROM products;
+
+INSERT INTO products (product_id, product_name, category_id, price, stock_quantity, created_at)
+SELECT product_id, 'Test product, no orders', NULL, 10.00, 7, now()
+FROM new_product;
+
+-- Expected: 7 | 0 | 0.00 | (null) | no orders in 30 days | t
+SELECT v.stock_quantity, v.units_ordered_30d, v.daily_rate, v.days_left, v.note,
+       NOT EXISTS (SELECT 1 FROM flash_sale_planning WHERE days_left IS NULL
+                   AND product_id <> v.product_id) AS only_null_row
+FROM flash_sale_planning AS v
+WHERE v.product_id = (SELECT product_id FROM new_product);
+
+-- Expected: Test product, no orders (the last row)
+SELECT product_name
+FROM flash_sale_planning
+OFFSET (SELECT count(*) - 1 FROM flash_sale_planning);
+
+ROLLBACK;
+
+-- G4. Missed sales are counted in the window: attempts, units and distinct
+-- customers. Two refusals from one customer count as 2 attempts but 1 customer.
+-- The report date is moved to tomorrow inside the test, so today's refusals
+-- fall in the window; the rollback puts it back.
+BEGIN;
+
+UPDATE report_period SET report_date = current_date + 1;
+
+CREATE TEMP TABLE sold_out AS
+SELECT min(product_id) AS product_id FROM products WHERE stock_quantity = 0;
+
+SELECT * FROM place_order((SELECT min(customer_id) FROM customers),
+                          (SELECT product_id FROM sold_out), 2);
+SELECT * FROM place_order((SELECT min(customer_id) FROM customers),
+                          (SELECT product_id FROM sold_out), 3);
+
+-- Expected: 2 | 5 | 1
+SELECT missed_attempts, missed_units, missed_customers
+FROM flash_sale_planning
+WHERE product_id = (SELECT product_id FROM sold_out);
 
 ROLLBACK;
