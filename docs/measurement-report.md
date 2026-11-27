@@ -34,7 +34,37 @@ What the plans showed:
 
 `report_period` is now estimated at 1 row and `order_status_map` at 7. The estimated costs fell to about 11,000 and 7,000, below the JIT threshold.
 
-## 2. Tested and not kept
+## 2. The same report built the naive way
+
+To show what the design is worth, not just assert it: a common way to build this report is one lookup of the orders per customer. Timed on the same data, the same laptop and the same session settings, with no index on `orders.customer_id`:
+
+    SELECT c.customer_id,
+           (SELECT sum(o.total_amount)
+            FROM orders AS o
+            JOIN order_status_map AS m ON m.raw_status = o.status
+            WHERE o.customer_id = c.customer_id
+              AND m.is_spent
+              AND o.order_date < '2026-09-01') AS total_spent
+    FROM customers AS c;
+
+| Version | What it computes | Time |
+|---|---|---|
+| Per-customer lookup (naive) | Total spent only | Did not finish in 120 s; cancelled (`statement_timeout`) |
+| `monday_top_100` (built) | Total spent, order count and rank for every customer | 138 ms |
+
+The naive version scans the orders once per customer: 40,420 times. The view reads the orders once and groups them. That makes it at least 870 times faster while computing more. This pattern, repeated per month for the monthly figures, is a likely explanation for a report that takes 40 minutes. Raw output: `evidence/naive_report_timeout.txt`.
+
+## 3. The low-stock rollup
+
+`EXPLAIN ANALYZE SELECT * FROM low_stock_by_category;` on the same data:
+
+| View | Rows | Time | Nana's budget |
+|---|---|---|---|
+| `low_stock_by_category` | 95 (94 categories + Uncategorised) | 3.75 ms | a couple of seconds |
+
+The plan shows the recursive walk ran four levels deep (`Recursive Union`, `loops=4`) without the depth being written anywhere, and that the `CYCLE` clause dropped the 2 rows where the Promotions loop closes (`Rows Removed by Filter: 2`). The category table is small (94 rows), so the rollup's time depends mostly on the number of products, which a single scan handles. Raw output: `evidence/rollup_plan.txt`.
+
+## 4. Tested and not kept
 
 ### An index
 
@@ -51,7 +81,7 @@ Both plans wrote a few megabytes to disk for sorting and grouping, because `work
 
 The disk writes shrank but the time did not improve (292 against 271 ms is within run-to-run variation), so the setting is not changed.
 
-## 3. Placing orders under load (`race_test.py`)
+## 5. Placing orders under load (`race_test.py`)
 
 Flash sale: 400 buyers at once for 50 units of one product.
 
@@ -74,7 +104,7 @@ The brief's flash sale is 400 orders in 10 seconds. Every run handled it in unde
 - **Not added: an index.** The report reads nearly every order, and for that a straight read of the table is already the fastest way.
 - **Not changed: the memory setting.** Giving each query more memory didn't make it faster. Every setting left alone is one less thing his team has to maintain.
 
-**Taking orders is fast enough for a flash sale.** 400 buyers competing for 50 units were all served in 2.2 to 2.6 seconds, a quarter of the 10 seconds the brief allows, with exactly 50 sold every time. The audit trail adds one record to each sale; on these single runs its cost was too small to tell apart from normal variation.
+**Taking orders is fast enough for a flash sale.** 400 buyers competing for 50 units were all served in 2.2 to 2.7 seconds, a quarter of the 10 seconds the brief allows, with exactly 50 sold every time. The audit trail adds one record to each sale; on these single runs its cost was too small to tell apart from normal variation.
 
 **What to measure again as Kloud Kart grows.** At 10 to 100 times today's orders (1.6 to 16 million):
 

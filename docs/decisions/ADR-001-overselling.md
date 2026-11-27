@@ -76,12 +76,13 @@ Run 2, after new orders became `pending`: passed 4 of 4; flash sale 50 sold, 350
 - Once stock reaches zero, refusals are instant. No buyer holds the lock any more, so nobody waits.
 - The test needs `max_connections` of at least 500; PostgreSQL's default is 100. This is a setting on the existing server, not new infrastructure. In production the shop should reuse connections rather than open one per buyer.
 - One product per call. A basket with several products would need to lock its rows in a fixed order (by `product_id`) to avoid deadlocks. Not built, because the contract is one product.
+- A naive build that reads the stock and then writes it passes a quiet day's testing and fails at the first flash sale, when 400 buyers read the same figure. Ids from max(id) + 1 fail the same way.
 
 ### Assumptions
 
 - New orders are `pending`, on the assumption that customers pay when they order.
 - `order_date` and the log time use `now()`, the moment the buyer's call started.
-- The server runs in UTC. Accra is on UTC all year, so finding F1 doesn't affect new orders unless the server's time zone changes.
+- The server runs in UTC. Accra is on UTC all year, so the time zone of order dates (`docs/questions.md`) doesn't affect new orders unless the server's time zone changes.
 
 ### Not fixed by this
 

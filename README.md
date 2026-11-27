@@ -95,3 +95,18 @@ Change the report date or the low-stock threshold without editing any code:
 
     UPDATE report_period SET report_date = '2026-11-30';
     UPDATE low_stock_setting SET threshold = 10;
+
+## Maintenance
+
+What Nana's team needs to know after handover:
+
+| When | Do this |
+|---|---|
+| Each Monday | `UPDATE report_period SET report_date = '<the Monday>';` then query the report views |
+| A new status spelling appears | Add a row to `order_status_map` in `sql/03`, rerun the file, then check test D1 returns 0 rows |
+| Nana changes what low stock means | `UPDATE low_stock_setting SET threshold = <n>;` |
+| Categories are added or moved | Nothing: the rollup walks any depth. Check `in_category_loop` for new loops |
+| Any new code changes stock | Use one conditional `UPDATE ... WHERE stock_quantity >= <qty>`, as `place_order` does, never read-then-write (ADR-001). The CHECK constraint rejects anything that would go below zero |
+| After a bulk load or large change | `ANALYZE` the changed tables, so the planner's estimates stay right (`docs/measurement-report.md`) |
+| After any change to `sql/` | Run `sql/tests.sql`; after a change to `place_order`, also `race_test.py` |
+| `stock_audit` grows large | It is append-only by design. Archiving needs an administrator to disable its triggers on purpose, then re-enable them |

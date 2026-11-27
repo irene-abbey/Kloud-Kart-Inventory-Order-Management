@@ -229,6 +229,8 @@ FROM low_stock_by_category;
 
 -- E2. The top-level rows (including Clearance, whose parent is missing) count
 -- every low and out-of-stock product once, apart from the loop and Uncategorised.
+-- Expected: oos 584, low 826. With the loop (2) and Uncategorised (12) from E3,
+-- 1424 in all: every product with stock below 5. Out of stock alone: 584 + 1 + 6 = 591.
 SELECT sum(out_of_stock_products) AS oos,
        sum(low_stock_products) AS low
 FROM low_stock_by_category AS v

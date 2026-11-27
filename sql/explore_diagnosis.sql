@@ -170,3 +170,35 @@ SELECT count(*) FILTER (WHERE parent_id IS NULL) AS top_level,
                         AND parent_id NOT IN (SELECT category_id FROM categories)) AS missing_parent,
        count(*) AS all_categories
 FROM categories;
+
+
+-- ============================================================
+-- Follow-up on checks needing review
+-- ============================================================
+
+-- Check 8j: which reasons have a change of 0?
+-- result: stock_take 90, nothing else. A stock take that found nothing to
+-- change records 0, so this is not a fault.
+SELECT reason, count(*) FROM inventory_log WHERE change_qty = 0 GROUP BY reason;
+
+-- Check 16 with the corrected rule: the log records a sale once an order is
+-- shipped or completed (not at pending, and not for refunded or cancelled).
+-- result: 158 products differ (was 3,886 under the first rule)
+WITH sold AS (
+    SELECT oi.product_id, sum(oi.quantity) AS units
+    FROM order_items AS oi
+    JOIN orders AS o ON o.order_id = oi.order_id
+    JOIN order_status_map AS m ON m.raw_status = o.status
+    WHERE m.status IN ('shipped', 'completed')
+    GROUP BY oi.product_id
+), logged AS (
+    SELECT product_id, -sum(change_qty) AS units
+    FROM inventory_log
+    WHERE reason = 'sale'
+    GROUP BY product_id
+)
+SELECT count(*) AS products_that_differ
+FROM sold AS s
+FULL JOIN logged AS l ON l.product_id = s.product_id
+WHERE s.units IS DISTINCT FROM l.units;
+-- needs order_status_map, so run after sql/03_monday_report.sql

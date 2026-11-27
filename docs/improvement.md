@@ -23,6 +23,10 @@ Reports join `orders.status` to `raw_status` instead of filtering on one spellin
 
 The table leaves the original data untouched, carries no risk at checkout, and a new spelling means adding one row. What counts as spent is in one place, so if Nana decides refunded orders should count, it is a one-row change.
 
+## Why this goes beyond the brief
+
+The brief asks for a fast Monday report. It doesn't ask for the status problem to be fixed for anyone else. The table does that: it is a single, shared definition of what each status means and what counts as money spent, which any report, export or dashboard Adwoa builds next can join to. Without it, every new report would repeat the 80% mistake or carry its own copy of the fix. If Nana decides refunded orders count, he changes one row, and every report follows.
+
 ## Evidence
 
 | Measure | Before | After |

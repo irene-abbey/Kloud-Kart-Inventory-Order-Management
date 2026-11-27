@@ -1,6 +1,6 @@
 # Data diagnosis
 
-Of 45 checks, 22 found problems, and 4 of those need review before they count as findings. The most costly is order status: 116,394 orders are spelled differently, so a filter on exactly `completed` misses 273.1 million of 339.6 million in completed revenue (80%). Next is negative stock, with 14 products below zero (27 units sold that didn't exist) and 144 products whose stock doesn't match the log, followed by 2,279 order totals that differ from their lines by 3.76 million (about 1% of completed revenue). Fix the status spellings first: it is the largest cost, every spending figure in the Monday report depends on it, and mapping 15 spellings to five values is the simplest fix on the list.
+Of 45 checks, 21 found problems, and 2 of those need review before they count as findings. One more, a loop between two categories, was found while building the low-stock rollup.
 
 ## How to rerun this diagnosis
 
@@ -60,6 +60,7 @@ Orders whose customer doesn't exist rank last: 665,181, about 0.2% of completed 
 | 19 | The same product on more than one line of an order | 616 pairs in 615 orders: 577 exact copies, 39 differing | The 577 exact copies most likely double that sale; the 39 with a different price or quantity could be legitimate split lines |
 | 8g, 21 | Order lines with a unit price of 0 | 152 lines | Confirmed as the only lines far from the catalogue price. They add nothing to revenue; a 0 price may be a promotion, so check before calling it a fault. |
 | 8i | Orders dated in the future | 15 orders | They land in months that haven't happened yet, which distorts the monthly spend in the Monday report. Counted against the end of the extract (31 August 2026) instead of the day of the check, 24 orders fall outside it; the Monday report leaves all 24 out (ADR-003) |
+| 16 | Units sold (shipped and completed) that don't match sale movements in the log | 158 products | The log can't fully explain these products' sales. Likely linked to the doubled sale groups (check 18) and duplicated order lines (check 19), not yet confirmed |
 
 ## Looked wrong but isn't
 
@@ -70,6 +71,8 @@ Orders whose customer doesn't exist rank last: 665,181, about 0.2% of completed 
 | Stock movements against their reason | Every sale and damage is negative, and every restock and return is positive | Check 14: 0 |
 | Products whose stock has no history | Every product with stock has at least one movement in the log | Check 17: 0 |
 | Customers sharing an email | Some groups may be families sharing one address, so not every shared email is a duplicate person | Check 20; listed as finding 4, with that caveat |
+| 90 stock movements with a change of 0 (check 8j) | All 90 are stock takes; a count that found nothing to change records 0 | `explore_diagnosis.sql`: zero changes by reason, stock_take 90 only |
+| Units sold not matching sale movements for 3,886 products (check 16) | The first rule counted pending and refunded orders as sold. The log records a sale once an order is shipped or completed | `explore_diagnosis.sql`: with that rule, 158 products differ |
 
 ## Checks needing review
 
@@ -77,10 +80,8 @@ These results look too large to be true, which suggests the check's rule, not th
 
 | Check | Result | Why it needs review | What I would check next |
 |---|---|---|---|
-| 16: units sold don't match sale movements | 3,886 of 4,023 products | Almost every product differs, which points to a rule problem: refunds, timing, or how sales are logged | Compare units sold and sale movements for one product, side by side |
 | 22a: unusually large quantities | 16,768 order lines | The IQR rule doesn't suit small whole-number quantities: if Q3 is 2, anything above 3.5 is flagged | Look at the spread of quantities, then choose a rule that fits it |
 | 22b: unusually large order totals | 18,323 orders | Same rule, same problem | As for 22a |
-| 8j: stock movements with a change of 0 | 90 movements | Exactly the number of `stock_take` movements; a stock take that found nothing to change may record 0 | Count the zero changes by reason |
 
 ## Checked and clean
 

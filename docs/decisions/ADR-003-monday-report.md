@@ -63,6 +63,16 @@ There's no one to attribute those orders to. Among the 210, 155 have a spent sta
 - **The shape:** four views. `monday_spent_orders` (the filter), `monday_customer_summary` (one row per customer), `monday_monthly_spend` (one row per customer per month) and `monday_top_100`.
 - **Statistics:** the file runs `ANALYZE` on the two small tables. Without it the report took 475 ms, mostly compiling; with it, 138 ms (see the measurement report).
 
+### How the report is fast
+
+The report reads `orders` once and works out every customer's figures in that single pass: `GROUP BY` for the totals, window functions for the running total (`sum(...) OVER (PARTITION BY customer_id ORDER BY month)`) and the ranking (`rank() OVER (...)`). A report that queried each customer or each month separately, or built the running total by joining every month to every earlier month, does the same work thousands of times. Statistics on the two small tables keep the planner from over-preparing (475 ms to 138 ms for the top 100; `docs/measurement-report.md`). No index, no bigger server.
+
+### What a naive build would have cost later
+
+- **A filter on exactly `completed`:** the report would show a fifth of real spending, every week, with nothing to show it was wrong.
+- **The date hard-coded in the query:** someone has to edit SQL every Monday, and one forgotten edit reports the wrong year.
+- **A `CASE` copied into each report:** the copies drift apart, and two reports disagree on what was spent.
+
 ## Evidence
 
 `sql/tests.sql`, part D, on `kloudkart_lab`:
