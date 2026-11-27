@@ -95,7 +95,3 @@ Change the report date or the low-stock threshold without editing any code:
 
     UPDATE report_period SET report_date = '2026-11-30';
     UPDATE low_stock_setting SET threshold = 10;
-
-## AI use
-
-<!-- WRITE your one-line declaration: which tools you used, and for what. -->
