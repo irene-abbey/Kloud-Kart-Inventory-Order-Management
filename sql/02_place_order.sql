@@ -48,7 +48,7 @@ BEGIN
 
     -- the order, its line and the stock movement
     INSERT INTO orders AS o (customer_id, order_date, status, total_amount)
-    VALUES (p_customer_id, now(), 'completed', p_quantity * v_price)
+    VALUES (p_customer_id, now(), 'pending', p_quantity * v_price)
     RETURNING o.order_id INTO v_order_id;
 
     INSERT INTO order_items (order_id, product_id, quantity, unit_price)

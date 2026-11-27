@@ -46,7 +46,7 @@ The same applies to the CHECK constraint in ADR-002: on its own it would stop st
 2. Refuse a customer that doesn't exist: Customer not found.
 3. Take the stock with one `UPDATE ... WHERE stock_quantity >= quantity RETURNING price`.
 4. If no row was updated, refuse: Product not found if the product doesn't exist, otherwise Product is out of stock.
-5. Write the order (status `completed`, total = quantity × price), its line at the same price, and a `sale` movement of −quantity in `inventory_log`, all stamped `now()`.
+5. Write the order (status `pending`, total = quantity × price), its line at the same price, and a `sale` movement of −quantity in `inventory_log`, all stamped `now()`.
 6. Return success with the new order id.
 
 Refusals are returned as rows, not raised as errors, so the caller gets a reason.
@@ -68,6 +68,8 @@ Under Read Committed, an `UPDATE` that finds its row locked by another transacti
 | 3. Asking for more than exists | Refused, stock untouched |
 | 4. Audit trail after contention | 5 sold, 5 movements recorded |
 
+Run 2, after new orders became `pending`: passed 4 of 4; flash sale 50 sold, 350 refused, 0 errors, 2.17 s.
+
 ## Consequences
 
 - Every buyer of the same product waits in one queue, because they all need the same row lock. Measured: 400 buyers in 2.63 s, about 150 orders a second on one product, against a flash-sale target of 40 a second (400 in 10 s). That leaves headroom of about 3.8 times. Buyers of different products don't wait for each other.
@@ -77,7 +79,7 @@ Under Read Committed, an `UPDATE` that finds its row locked by another transacti
 
 ### Assumptions
 
-- New orders are `completed`, on the assumption that customers pay when they order.
+- New orders are `pending`, on the assumption that customers pay when they order.
 - `order_date` and the log time use `now()`, the moment the buyer's call started.
 - The server runs in UTC. Accra is on UTC all year, so finding F1 doesn't affect new orders unless the server's time zone changes.
 

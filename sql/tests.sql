@@ -110,7 +110,7 @@ FROM place_order((SELECT min(customer_id) FROM customers),
                  (SELECT product_id FROM test_product), 1);
 
 -- C2. One order with one line, at the catalogue price.
--- Expected: 1 row; status completed; quantity 1; unit_price = total_amount = price
+-- Expected: 1 row; status pending; quantity 1; unit_price = total_amount = price
 SELECT o.order_id, o.status, o.total_amount, oi.quantity, oi.unit_price, t.price
 FROM orders AS o
 JOIN order_items AS oi ON oi.order_id = o.order_id
