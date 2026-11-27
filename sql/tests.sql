@@ -1,13 +1,11 @@
 -- tests.sql
--- Checks that 01_schema_changes.sql and 02_place_order.sql do what they claim.
--- Run after load.sql, 01_schema_changes.sql and 02_place_order.sql.
+-- Checks that 01_schema_changes.sql, 02_place_order.sql and 03_monday_report.sql
+-- do what they claim.
+-- Run after M03_Resources/load.sql and the sql/ files in number order.
 -- Each test states its expected result in a comment.
 -- Safe to run again: tests that write are wrapped in BEGIN ... ROLLBACK, so no
 -- data is left behind. Sequence values used inside a rolled-back test are not
 -- given back, which only leaves gaps in the ids.
---
--- Run it and save the output (comments, queries and results, including errors):
---   docker exec -w /lab kloudkart sh -c "psql -U postgres -d kloudkart_scratch -a -f sql/tests.sql > docs/test-output.txt 2>&1"
 
 
 -- ============================================================
@@ -164,3 +162,58 @@ FROM place_order((SELECT min(customer_id) FROM customers),
                  (SELECT product_id FROM test_product), NULL);
 
 ROLLBACK;
+
+
+-- ============================================================
+-- Part D: 03_monday_report.sql (the Monday report)
+-- ============================================================
+
+-- D1. Every status spelling is in the mapping table, so no order is left out
+-- of the report because of a spelling the table doesn't know.
+-- Expected: 0 rows
+SELECT DISTINCT o.status
+FROM orders AS o
+LEFT JOIN order_status_map AS m ON m.raw_status = o.status
+WHERE m.raw_status IS NULL;
+
+-- D2. The per-customer totals add up to the spent orders, so no spending is
+-- lost or counted twice between the two views.
+-- Expected: from_orders = from_summary
+SELECT (SELECT sum(total_amount) FROM monday_spent_orders) AS from_orders,
+       (SELECT sum(total_spent) FROM monday_customer_summary) AS from_summary;
+
+-- D3. The top 100.
+-- Expected: 100 rows, max rank 100 (more rows only if there's a tie at 100)
+SELECT count(*) AS customers, max(spend_rank) AS max_rank
+FROM monday_top_100;
+
+-- D4. The months cover the 12 before the report date.
+-- Expected: first 2025-09-01, last 2026-08-01, 12 distinct months
+SELECT min(month) AS first_month,
+       max(month) AS last_month,
+       count(DISTINCT month) AS months,
+       count(*) AS customer_months
+FROM monday_monthly_spend;
+
+-- D5. Spent orders before the report date whose customer doesn't exist:
+-- left out of the per-customer views, reported here instead.
+-- Expected: 155 orders, 427668.87
+SELECT count(*) AS orders,
+       sum(o.total_amount) AS spent
+FROM orders AS o
+JOIN order_status_map AS m ON m.raw_status = o.status
+CROSS JOIN report_period AS r
+LEFT JOIN customers AS c ON c.customer_id = o.customer_id
+WHERE m.is_spent
+  AND o.order_date < r.report_date
+  AND c.customer_id IS NULL;
+
+-- D6. The report date: no real orders on or after 1 September 2026, so the
+-- extract ends on 31 August 2026. Orders on or after it are the 24 with dates
+-- after the extract ends, plus any test orders still in the database.
+-- Expected on a fresh load: last_real_order 2026-08-31 23:58:07,
+-- on_or_after 24, first_order 2025-08-02 05:00:54
+SELECT max(order_date) FILTER (WHERE order_date < '2026-09-01') AS last_real_order,
+       count(*)        FILTER (WHERE order_date >= '2026-09-01') AS on_or_after,
+       min(order_date) AS first_order
+FROM orders;
