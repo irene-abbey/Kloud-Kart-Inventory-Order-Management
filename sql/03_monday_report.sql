@@ -1,7 +1,7 @@
 -- 03_monday_report.sql
 -- Adwoa's Monday report as views: one row per customer (totals and rank),
 -- one row per customer per month (spend and running total), and the top 100.
--- Run after load.sql. Safe to run again.
+-- Run after M03_Resources/load.sql. Safe to run again.
 -- Reasoning: docs/decisions/ADR-003-monday-report.md
 
 DROP VIEW IF EXISTS monday_top_100, monday_monthly_spend,

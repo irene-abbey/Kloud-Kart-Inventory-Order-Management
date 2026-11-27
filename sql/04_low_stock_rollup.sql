@@ -2,7 +2,7 @@
 -- Low stock rolled up through the category tree, at any depth: one row per
 -- category, counting its own products and every category below it, plus one
 -- Uncategorised row for products with no category.
--- Run after 01_schema_changes.sql. Safe to run again.
+-- Run after M03_Resources/load.sql. Safe to run again.
 -- Reasoning: docs/decisions/ADR-004-low-stock-rollup.md
 
 
