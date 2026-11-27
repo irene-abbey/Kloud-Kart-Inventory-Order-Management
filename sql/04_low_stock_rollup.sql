@@ -19,6 +19,10 @@ INSERT INTO low_stock_setting (threshold) VALUES (5)
 ON CONFLICT (id) DO NOTHING;
 
 
+-- Statistics for the one-row setting table, for the same reason as in
+-- 03_monday_report.sql: without them the planner guesses thousands of rows.
+ANALYZE low_stock_setting;
+
 DROP VIEW IF EXISTS low_stock_by_category;
 
 CREATE VIEW low_stock_by_category AS

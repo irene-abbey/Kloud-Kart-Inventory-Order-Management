@@ -58,6 +58,13 @@ INSERT INTO report_period (report_date) VALUES ('2026-09-01')
 ON CONFLICT (id) DO NOTHING;
 
 
+-- Statistics for the two small tables, so the planner estimates their rows
+-- correctly. Without this it guessed 2,470 rows for the 1-row report_period,
+-- judged the report expensive and spent most of its time compiling it (JIT):
+-- 475 ms before, 138 ms after. Autovacuum won't analyze tables this small.
+-- See docs/measurement-report.md.
+ANALYZE order_status_map, report_period;
+
 -- Orders that count as spending: a spent status, a customer that exists,
 -- and dated before the report date.
 
