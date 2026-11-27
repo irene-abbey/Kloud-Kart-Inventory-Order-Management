@@ -1,6 +1,5 @@
 -- tests.sql
--- Checks that 01_schema_changes.sql, 02_place_order.sql and 03_monday_report.sql
--- do what they claim.
+-- Checks that 01_schema_changes.sql to 04_low_stock_rollup.sql do what they claim.
 -- Run after M03_Resources/load.sql and the sql/ files in number order.
 -- Each test states its expected result in a comment.
 -- Safe to run again: tests that write are wrapped in BEGIN ... ROLLBACK, so no
@@ -217,3 +216,29 @@ SELECT max(order_date) FILTER (WHERE order_date < '2026-09-01') AS last_real_ord
        count(*)        FILTER (WHERE order_date >= '2026-09-01') AS on_or_after,
        min(order_date) AS first_order
 FROM orders;
+
+
+-- ============================================================
+-- Part E: 04_low_stock_rollup.sql (the low-stock rollup)
+-- ============================================================
+
+-- E1. Every category has a row, plus one Uncategorised row.
+-- Expected: 95 (94 categories + 1)
+SELECT count(*) AS rows_in_view
+FROM low_stock_by_category;
+
+-- E2. The top-level rows (including Clearance, whose parent is missing) count
+-- every low and out-of-stock product once, apart from the loop and Uncategorised.
+SELECT sum(out_of_stock_products) AS oos,
+       sum(low_stock_products) AS low
+FROM low_stock_by_category AS v
+JOIN categories AS c ON c.category_id = v.category_id
+WHERE c.parent_id IS NULL
+   OR c.parent_id NOT IN (SELECT category_id FROM categories);
+
+-- E3. The loop and Uncategorised rows.
+-- Expected: 9001 and 9002 both with in_category_loop = true and the same
+-- counts (each counts both); Uncategorised with 6 out of stock and 6 low
+SELECT *
+FROM low_stock_by_category
+WHERE in_category_loop OR category_id IS NULL;

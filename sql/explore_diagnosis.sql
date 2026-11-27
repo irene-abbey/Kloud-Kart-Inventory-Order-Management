@@ -149,3 +149,24 @@ FROM (
 ) AS repeats
 GROUP BY reason
 ORDER BY groups DESC;
+
+-- how stock is spread, to choose the threshold
+SELECT count(*) FILTER (WHERE stock_quantity = 0)  AS zero,
+       count(*) FILTER (WHERE stock_quantity < 5)  AS under_5,
+       count(*) FILTER (WHERE stock_quantity < 10) AS under_10,
+       count(*) FILTER (WHERE stock_quantity < 20) AS under_20,
+       count(*) AS all_products
+FROM products;
+
+-- the tree: top-level categories and the one with a missing parent
+SELECT count(*) FILTER (WHERE parent_id IS NULL) AS top_level,
+       count(*) FILTER (WHERE parent_id IS NOT NULL
+                        AND parent_id NOT IN (SELECT category_id FROM categories)) AS missing_parent,
+       count(*) AS all_categories
+FROM categories;
+
+SELECT count(*) FILTER (WHERE parent_id IS NULL) AS top_level,
+       count(*) FILTER (WHERE parent_id IS NOT NULL
+                        AND parent_id NOT IN (SELECT category_id FROM categories)) AS missing_parent,
+       count(*) AS all_categories
+FROM categories;
