@@ -62,6 +62,8 @@ BEGIN
 END;
 $$;
 
+-- UPDATE OF stock_quantity: updates that don't touch stock, such as a price
+-- change, never fire the trigger.
 DROP TRIGGER IF EXISTS products_stock_audit ON products;
 CREATE TRIGGER products_stock_audit
     AFTER INSERT OR UPDATE OF stock_quantity OR DELETE ON products
