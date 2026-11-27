@@ -60,8 +60,9 @@ Flash sale: 400 buyers at once for 50 units of one product.
 | 1 | no | 50 sold, 350 refused, 0 errors | 2.63 s |
 | 2 | no | 50 sold, 350 refused, 0 errors | 2.17 s |
 | 3 | yes | 50 sold, 350 refused, 0 errors | 2.48 s |
+| 4 | yes, fresh load | 50 sold, 350 refused, 0 errors | 2.73 s |
 
-The brief's flash sale is 400 orders in 10 seconds. Every run handled it in under 3 seconds. The two runs without the trigger differ by 0.46 s, and the run with it falls between them, so the trigger's cost is too small to measure with single runs.
+The brief's flash sale is 400 orders in 10 seconds. Every run handled it in under 3 seconds. Without the trigger the runs took 2.17 and 2.63 s; with it, 2.48 and 2.73 s. The ranges overlap, so any cost of the trigger is within run-to-run variation; more runs would be needed to measure it.
 
 ## What this means
 
