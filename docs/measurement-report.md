@@ -95,7 +95,7 @@ Flash sale: 400 buyers at once for 50 units of one product.
 | 6 | yes, plus missed-sales recording | 50 sold, 350 refused, 0 errors | 2.95 s |
 | 7 | yes, plus missed-sales recording | 50 sold, 350 refused, 0 errors | 2.76 s |
 
-The brief's flash sale is 400 orders in 10 seconds. Every run handled it in about 3 seconds. Without the trigger the runs took 2.17 and 2.63 s; with it, 2.48 and 2.73 s. The ranges overlap, so any cost of the trigger is within run-to-run variation; more runs would be needed to measure it.
+The brief's flash sale is 400 orders in 10 seconds. Every run handled it in 3.2 seconds or less. Without the trigger the runs took 2.17 and 2.63 s; with it, 2.48 and 2.73 s. The ranges overlap, so any cost of the trigger is within run-to-run variation; more runs would be needed to measure it. Runs 5 to 7 add missed-sales recording; see `docs/improvement.md.`
 
 ## What this means
 
@@ -107,7 +107,7 @@ The brief's flash sale is 400 orders in 10 seconds. Every run handled it in abou
 - **Not added: an index.** The report reads nearly every order, and for that a straight read of the table is already the fastest way.
 - **Not changed: the memory setting.** Giving each query more memory didn't make it faster. Every setting left alone is one less thing his team has to maintain.
 
-**Taking orders is fast enough for a flash sale.** 400 buyers competing for 50 units were all served in 2.2 to 3.2 seconds, under a third the brief allows, with exactly 50 sold every time. The audit trail adds one record to each sale; on these single runs its cost was too small to tell apart from normal variation.
+**Taking orders is fast enough for a flash sale.** 400 buyers competing for 50 units were all served in 2.2 to 3.2 seconds, under a third of the 10 seconds the brief allows, with exactly 50 sold every time. The audit trail adds one record to each sale; on these single runs its cost was too small to tell apart from normal variation.
 
 **What to measure again as Kloud Kart grows.** At 10 to 100 times today's orders (1.6 to 16 million):
 

@@ -30,6 +30,7 @@ Overselling is fixed: in a test of 400 buyers competing for 50 units, exactly 50
 - **Order totals.** 2,279 stored totals don't match their order lines. The report uses the stored totals, and I can't tell which figure is right.
 - **Customer rankings.** 1,068 customers share an email with someone else. Some may be one person with two accounts, which would move them in the top 100.
 - **Speed on your server.** Everything was measured on one laptop. The margins are wide (about 3 seconds against your 10 for a flash sale), but your server's figures will differ.
+- **Turned-away buyers are a minimum.** They count people who reached checkout. Shoppers who saw "sold out" on the page and left aren't counted.
 
 ## What I need from you
 

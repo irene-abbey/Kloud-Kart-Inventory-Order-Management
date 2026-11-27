@@ -389,3 +389,33 @@ FROM flash_sale_planning
 WHERE product_id = (SELECT product_id FROM sold_out);
 
 ROLLBACK;
+
+
+-- G5. A refusal recorded before a product was created doesn't count for it,
+-- so a real product that takes an id the race test used doesn't inherit the
+-- test's leftover rows.
+BEGIN;
+
+UPDATE report_period SET report_date = current_date + 1;
+
+CREATE TEMP TABLE reused_id AS
+SELECT max(product_id) + 1 AS product_id FROM products;
+
+-- a leftover refusal from yesterday, for an id with no product yet
+INSERT INTO missed_sales (product_id, customer_id, quantity_requested, stock_at_time, unit_price, missed_at)
+SELECT product_id, (SELECT min(customer_id) FROM customers), 1, 0, 100.00, now() - interval '1 day'
+FROM reused_id;
+
+-- a real product created today on that id
+INSERT INTO products (product_id, product_name, category_id, price, stock_quantity, created_at)
+SELECT product_id, 'Test product, reused id', NULL, 10.00, 0, now()
+FROM reused_id;
+
+-- Expected: 1 | 0
+SELECT (SELECT count(*) FROM missed_sales
+        WHERE product_id = (SELECT product_id FROM reused_id)) AS rows_in_table,
+       v.missed_attempts AS counted_in_view
+FROM flash_sale_planning AS v
+WHERE v.product_id = (SELECT product_id FROM reused_id);
+
+ROLLBACK;

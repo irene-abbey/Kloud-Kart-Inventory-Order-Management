@@ -74,10 +74,10 @@ The query behind it (run straight after the race test, before the next run adds 
 
 | `place_order` | Test 2 wall clock | Average |
 |---|---|---|
-| Before (no recording, audit trigger in place) | 2.48, 2.73 and 2.83 s | 2.68 s |
-| After (recording each refusal) | 3.17, 2.95 and 2.76 s | 2.96 s |
+| Before (no recording, audit trigger in place; runs 3 and 4 in `docs/measurement-report.md`) | 2.48 and 2.73 s | 2.61 s |
+| After (recording each refusal; runs 5 to 7) | 3.17, 2.95 and 2.76 s | 2.96 s |
 
-The runs with recording average about 0.3 s slower, the cost of 350 extra rows, but the two ranges overlap, so three runs each can't separate it cleanly from normal variation. Every run is under a third of the 10 seconds the brief allows. A refused buyer has already waited for the row lock; the insert goes to a separate table with no foreign key, so it holds no lock on `products`.
+The runs with recording average about 0.35 s slower, the cost of 350 extra rows, but the two ranges nearly meet, and two or three runs each can't separate it cleanly from normal variation. Every run is under a third of the 10 seconds the brief allows. A refused buyer has already waited for the row lock; the insert goes to a separate table with no foreign key, so it holds no lock on `products`.
 
 **The view returns in 137 to 155 ms** (`EXPLAIN ANALYZE`, three runs, 4,023 rows), well inside Nana's couple of seconds.
 
@@ -89,6 +89,7 @@ The runs with recording average about 0.3 s slower, the cost of 350 extra rows, 
 - **G2:** product 5001 checked by hand: stock 90, 28 units in the window, 0.93 a day, 96.4 days left.
 - **G3:** a product with no orders shows empty days left with its label, and sorts last.
 - **G4:** two refusals from one customer count as 2 attempts, 5 units and 1 customer.
+- **G5:** a refusal recorded the day before a product was created isn't counted for it: the table holds 1 row, the view counts 0. This is the guard against the race test's reused ids.
 
 All write inside `BEGIN ... ROLLBACK`, so they leave nothing behind.
 
