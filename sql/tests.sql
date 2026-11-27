@@ -1,5 +1,5 @@
 -- tests.sql
--- Checks that 01_schema_changes.sql to 04_low_stock_rollup.sql do what they claim.
+-- Checks that 01_schema_changes.sql to 05_audit_trail.sql do what they claim.
 -- Run after M03_Resources/load.sql and the sql/ files in number order.
 -- Each test states its expected result in a comment.
 -- Safe to run again: tests that write are wrapped in BEGIN ... ROLLBACK, so no
@@ -242,3 +242,57 @@ WHERE c.parent_id IS NULL
 SELECT *
 FROM low_stock_by_category
 WHERE in_category_loop OR category_id IS NULL;
+
+
+-- ============================================================
+-- Part F: 05_audit_trail.sql (the audit trail)
+-- ============================================================
+
+-- F1. A stock change writes one audit row, and the audit table rejects edits.
+BEGIN;
+
+UPDATE products
+SET stock_quantity = stock_quantity + 1
+WHERE product_id = (SELECT min(product_id) FROM products);
+
+-- Expected: 1 row; UPDATE; new_quantity = old_quantity + 1; change 1
+SELECT action, old_quantity, new_quantity, change
+FROM stock_audit
+WHERE transaction_id = txid_current();
+
+-- Expected: ERROR: stock_audit is append-only: UPDATE is not allowed
+UPDATE stock_audit
+SET change = 0
+WHERE transaction_id = txid_current();
+
+ROLLBACK;
+
+-- F2. A change that doesn't touch stock writes no audit row.
+BEGIN;
+
+UPDATE products
+SET price = price
+WHERE product_id = (SELECT min(product_id) FROM products);
+
+-- Expected: 0
+SELECT count(*) AS audit_rows
+FROM stock_audit
+WHERE transaction_id = txid_current();
+
+ROLLBACK;
+
+-- F3. A sale through place_order writes one audit row, alongside its own
+-- inventory_log row, at the same time.
+BEGIN;
+
+SELECT *
+FROM place_order((SELECT min(customer_id) FROM customers),
+                 (SELECT min(product_id) FROM products WHERE stock_quantity >= 1), 1);
+
+-- Expected: 1 row; UPDATE; change -1; changed_at equal to the order's order_date
+SELECT a.action, a.change, a.changed_at, o.order_date
+FROM stock_audit AS a
+JOIN orders AS o ON o.order_id = currval('orders_order_id_seq')
+WHERE a.transaction_id = txid_current();
+
+ROLLBACK;
